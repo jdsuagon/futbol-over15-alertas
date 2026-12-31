@@ -1,31 +1,760 @@
-name: Alerta Diaria Over 1.5 WhatsApp
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Over 1.5 V5 — Asistente & Bitácora</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #0b1220;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --green: #10b981;
+      --green-bg: rgba(16, 185, 129, 0.14);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.15);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.14);
+      --blue: #38bdf8;
+      --blue-bg: rgba(56, 189, 248, 0.14);
+      --wplay: #2563eb;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 84px; line-height: 1.4; }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border); padding: 12px 14px;
+    }
+    .header-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .brand { font-size: 16px; font-weight: 700; letter-spacing: 0.2px; }
+    .brand span { color: var(--green); }
+    .mode-switch {
+      display: flex; background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 999px; padding: 3px; gap: 4px;
+    }
+    .mode-btn {
+      border: none; background: transparent; color: var(--muted);
+      padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .mode-btn.active-sim { background: var(--amber); color: #111827; }
+    .mode-btn.active-real { background: var(--green); color: #052e16; }
+    .subbar {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 8px; font-size: 12px; color: var(--muted);
+    }
+    .container { max-width: 720px; margin: 0 auto; padding: 14px; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px; margin-bottom: 14px;
+    }
+    .card-title { font-size: 15px; font-weight: 700; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 6px;
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+    }
+    .b-franco { background: var(--green-bg); color: var(--green); border: 1px solid rgba(16,185,129,0.35); }
+    .b-vol { background: var(--blue-bg); color: var(--blue); border: 1px solid rgba(56,189,248,0.35); }
+    .b-sim { background: var(--amber-bg); color: var(--amber); }
+    .b-real { background: var(--green-bg); color: var(--green); }
+    .b-red { background: var(--red-bg); color: var(--red); }
+    .metrics-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0;
+    }
+    .metric-box {
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 6px; text-align: center;
+    }
+    .metric-lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; }
+    .metric-val { font-size: 14px; font-weight: 700; margin-top: 2px; }
+    .checklist { background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin: 10px 0; }
+    .checklist-title { font-size: 12px; font-weight: 700; color: var(--amber); margin-bottom: 6px; }
+    .chk-row { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0; font-size: 13px; cursor: pointer; }
+    .chk-row input { width: 18px; height: 18px; margin-top: 1px; accent-color: var(--green); flex-shrink: 0; }
+    .stake-banner {
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(16,185,129,0.08); border: 1px dashed rgba(16,185,129,0.4);
+      border-radius: 10px; padding: 8px 10px; margin: 10px 0; font-size: 13px;
+    }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .btn {
+      flex: 1; min-width: 110px; border: none; border-radius: 10px;
+      padding: 10px 12px; font-size: 13px; font-weight: 700; cursor: pointer;
+      text-align: center; text-decoration: none; display: inline-flex; justify-content: center; align-items: center; gap: 6px;
+    }
+    .btn-secondary { background: #334155; color: var(--text); }
+    .btn-wplay { background: var(--wplay); color: #ffffff; }
+    .btn-win { background: var(--green); color: #052e16; }
+    .btn-loss { background: var(--red); color: #ffffff; }
+    .btn-skip { background: var(--amber); color: #111827; }
+    .btn-sm { padding: 7px 10px; font-size: 12px; min-width: auto; flex: 0 1 auto; }
+    .input-row { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+    input[type="number"], input[type="text"], select {
+      width: 100%; background: var(--card-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; font-size: 14px;
+    }
+    label.field-lbl { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; margin-top: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+    th, td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .pill-ok { color: var(--green); font-weight: 700; }
+    .pill-warn { color: var(--amber); font-weight: 700; }
+    .pill-bad { color: var(--red); font-weight: 700; }
+    .progress-wrap { background: var(--card-2); border-radius: 999px; height: 10px; overflow: hidden; margin: 8px 0; border: 1px solid var(--border); }
+    .progress-bar { height: 100%; background: linear-gradient(90deg, var(--amber), var(--green)); transition: width 0.3s; }
+    .notice {
+      background: var(--blue-bg); border: 1px solid rgba(56,189,248,0.3);
+      border-radius: 10px; padding: 10px 12px; font-size: 12.5px; margin-bottom: 12px;
+    }
+    .notice-amber {
+      background: var(--amber-bg); border: 1px solid rgba(245,158,11,0.35);
+      border-radius: 10px; padding: 10px 12px; font-size: 12.5px; margin-bottom: 12px;
+    }
+    nav.bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+      background: rgba(15, 23, 42, 0.98); border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 4px 10px;
+    }
+    .nav-btn {
+      background: none; border: none; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      font-size: 11px; font-weight: 600; cursor: pointer; padding: 4px;
+    }
+    .nav-btn.active { color: var(--green); }
+    .nav-ico { font-size: 18px; }
+    .empty-state { text-align: center; padding: 24px 12px; color: var(--muted); font-size: 13.5px; }
+    .hist-item {
+      border-bottom: 1px solid var(--border); padding: 10px 0;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+    }
+    .hist-item:last-child { border-bottom: none; }
+    .small { font-size: 11.5px; color: var(--muted); }
+  </style>
+</head>
+<body>
 
-on:
-  schedule:
-    # 12:00 UTC = 7:00 AM hora Colombia (todos los dias)
-    - cron: '0 12 * * *'
-  workflow_dispatch:
-    # Permite ejecutarlo manualmente con un boton desde el celular o PC
+<header>
+  <div class="header-top">
+    <div class="brand">Over 1.5 <span>V5</span> · Wplay</div>
+    <div class="mode-switch">
+      <button id="btnModeSim" class="mode-btn" onclick="setMode('SIMULACRO')">SIMULACRO</button>
+      <button id="btnModeReal" class="mode-btn" onclick="setMode('REAL')">REAL</button>
+    </div>
+  </div>
+  <div class="subbar">
+    <span id="hdrBankroll">Saldo: $1.000.000</span>
+    <span id="hdrStake">Stake fijo (2%): $20.000</span>
+  </div>
+</header>
 
-jobs:
-  ejecutar-alerta:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Descargar codigo del repositorio
-        uses: actions/checkout@v4
+<div class="container">
 
-      - name: Configurar Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
+  <!-- TAB 1: PICKS DE HOY -->
+  <section id="tab-hoy" class="tab-panel active">
+    <div class="card" style="padding: 10px 12px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <div class="small" id="syncStatus">Cargando picks automáticos...</div>
+        <div style="display:flex; gap:6px;">
+          <button class="btn btn-secondary btn-sm" onclick="cargarPicksJson(true)">🔄 Actualizar</button>
+          <button class="btn btn-secondary btn-sm" onclick="toggleManualForm()">➕ Manual</button>
+          <button class="btn btn-secondary btn-sm" onclick="cargarDemoPick()">🧪 Probar</button>
+        </div>
+      </div>
+    </div>
 
-      - name: Instalar librerias
-        run: pip install -r requirements.txt
+    <!-- Formulario Manual colapsable -->
+    <div id="manualFormCard" class="card" style="display:none;">
+      <div class="card-title">Agregar pick manual (desde WhatsApp)</div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <div>
+          <label class="field-lbl">Liga</label>
+          <select id="mLiga">
+            <option value="Bundesliga">Bundesliga</option>
+            <option value="Premier League">Premier League</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-lbl">Perfil</label>
+          <select id="mPerfil">
+            <option value="FRANCOTIRADOR">FRANCOTIRADOR</option>
+            <option value="VOLUMEN">VOLUMEN</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <div>
+          <label class="field-lbl">Local</label>
+          <input id="mLocal" type="text" placeholder="Ej: Bayern Munich" />
+        </div>
+        <div>
+          <label class="field-lbl">Visitante</label>
+          <input id="mVisitante" type="text" placeholder="Ej: Augsburg" />
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
+        <div>
+          <label class="field-lbl">Lambda</label>
+          <input id="mLambda" type="number" step="0.01" value="3.60" />
+        </div>
+        <div>
+          <label class="field-lbl">Prob %</label>
+          <input id="mProb" type="number" step="0.1" value="87.4" />
+        </div>
+        <div>
+          <label class="field-lbl">Avg &gt;2.5</label>
+          <input id="mAvg25" type="number" step="0.01" value="1.45" />
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-win" onclick="agregarPickManual()">Agregar a Hoy</button>
+        <button class="btn btn-secondary" onclick="toggleManualForm()">Cancelar</button>
+      </div>
+    </div>
 
-      - name: Ejecutar modelo Over 1.5 y enviar WhatsApp
-        env:
-          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
-          WHATSAPP_PHONE: ${{ secrets.WHATSAPP_PHONE }}
-          CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
-          ENVIAR_SI_VACIO: "true"
-        run: python alerta_diaria_over15.py
+    <div id="picksContainer"></div>
+  </section>
+
+  <!-- TAB 2: TABLERO COMPARATIVO V5 -->
+  <section id="tab-tablero" class="tab-panel">
+    <div class="card">
+      <div class="card-title">
+        <span>Comparativo vs. Backtesting V5</span>
+        <select id="filtroDash" style="width:auto; padding:5px 8px; font-size:12px;" onchange="renderDashboard()">
+          <option value="SIMULACRO">Solo Simulacro</option>
+          <option value="REAL">Solo Real</option>
+          <option value="TODOS">Todos</option>
+        </select>
+      </div>
+      <div id="bloqueProgreso"></div>
+      <div id="kpiResumen" class="metrics-grid"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Francotirador (λ ≥ 3.4) — Real vs. V5</div>
+      <table>
+        <thead>
+          <tr><th>Métrica</th><th class="num">Tu Vivo</th><th class="num">Meta V5</th><th class="num">Estado</th></tr>
+        </thead>
+        <tbody id="tblFranco"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Volumen (λ ≥ 3.2) — Real vs. V5</div>
+      <table>
+        <thead>
+          <tr><th>Métrica</th><th class="num">Tu Vivo</th><th class="num">Meta V5</th><th class="num">Estado</th></tr>
+        </thead>
+        <tbody id="tblVol"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Disciplina de Proceso (Neuro-Aprendizaje)</div>
+      <div id="disciplinaBox" class="small"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: HISTORIAL Y RESPALDO -->
+  <section id="tab-historial" class="tab-panel">
+    <div class="card">
+      <div class="card-title">Exportar / Respaldar Bitácora</div>
+      <div class="btn-row">
+        <button class="btn btn-secondary btn-sm" onclick="exportarCSV()">📊 Exportar CSV (Excel)</button>
+        <button class="btn btn-secondary btn-sm" onclick="exportarJSON()">💾 Respaldo JSON</button>
+        <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+          📂 Importar JSON
+          <input type="file" accept=".json" style="display:none;" onchange="importarJSON(event)" />
+        </label>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Registros Guardados (<span id="histCount">0</span>)</div>
+      <div id="histList"></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: AJUSTES Y GUÍA DE CAMPO -->
+  <section id="tab-ajustes" class="tab-panel">
+    <div class="card">
+      <div class="card-title">Configuración de Capital (Stake Fijo)</div>
+      <label class="field-lbl">Bankroll Inicial — MODO SIMULACRO (COP)</label>
+      <input id="cfgBankSim" type="number" step="10000" />
+      <label class="field-lbl">Bankroll Inicial — MODO REAL (COP)</label>
+      <input id="cfgBankReal" type="number" step="10000" />
+      <label class="field-lbl">Porcentaje de Stake Fijo (Recomendado: 1% a 3%)</label>
+      <select id="cfgStakePct">
+        <option value="0.005">0.5% (Ultra conservador / prueba)</option>
+        <option value="0.01">1.0% (Conservador)</option>
+        <option value="0.02">2.0% (Recomendado V5)</option>
+        <option value="0.03">3.0% (Máximo permitido)</option>
+      </select>
+      <div class="btn-row">
+        <button class="btn btn-win" onclick="guardarConfig()">Guardar Configuración</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Protocolo en Campo (Sin Red Corporativa)</div>
+      <ul style="padding-left:18px; font-size:13px; color:var(--muted); display:grid; gap:8px;">
+        <li><strong style="color:var(--text);">1. Desconecta el Wi-Fi corporativo:</strong> Usa únicamente tus <strong>datos móviles (4G/5G)</strong> en el celular Android. Nunca uses VPN con Wplay (Coljuegos exige IP de Colombia).</li>
+        <li><strong style="color:var(--text);">2. Revisa 30 min antes:</strong> Toca <em>Ver alineaciones</em> para confirmar que juegue el goleador titular y que no sea derbi/Big 6.</li>
+        <li><strong style="color:var(--text);">3. Ejecuta en Wplay:</strong> Toca <em>Abrir Wplay</em>, busca el partido → <strong>Total de goles → Más de 1.5</strong>, verifica cuota mínima (≥ 1.12 Francotirador / ≥ 1.14 Volumen) y apuesta tu stake fijo.</li>
+        <li><strong style="color:var(--text);">4. Si no hay señal en campo:</strong> No fuerces la jugada. Disciplina primero: si no puedes validar alineación y cuota, se omite el partido.</li>
+      </ul>
+    </div>
+  </section>
+
+</div>
+
+<nav class="bottom-nav">
+  <button class="nav-btn active" onclick="switchTab('hoy', this)"><span class="nav-ico">🎯</span>Hoy</button>
+  <button class="nav-btn" onclick="switchTab('tablero', this)"><span class="nav-ico">📊</span>Tablero V5</button>
+  <button class="nav-btn" onclick="switchTab('historial', this)"><span class="nav-ico">📒</span>Historial</button>
+  <button class="nav-btn" onclick="switchTab('ajustes', this)"><span class="nav-ico">⚙️</span>Ajustes</button>
+</nav>
+
+<script>
+  const STORAGE_KEY_RECORDS = "over15_v5_records_v1";
+  const STORAGE_KEY_CONFIG = "over15_v5_config_v1";
+  const WPLAY_URL = "https://apuestas.wplay.co/es";
+
+  const BENCHMARK = {
+    FRANCOTIRADOR: { hit: 94.83, roi115: 9.05, streak: 2, eq: 1.055, n: 116 },
+    VOLUMEN:       { hit: 92.27, roi115: 6.11, streak: 3, eq: 1.084, n: 194 }
+  };
+
+  let config = {
+    mode: "SIMULACRO",
+    bankSim: 1000000,
+    bankReal: 1000000,
+    stakePct: 0.02
+  };
+  let records = [];
+  let livePicks = [];
+
+  function fmtCOP(val) {
+    const sign = val < 0 ? "-" : "";
+    return sign + "$" + Math.round(Math.abs(val)).toLocaleString("es-CO");
+  }
+
+  function loadState() {
+    try {
+      const c = JSON.parse(localStorage.getItem(STORAGE_KEY_CONFIG));
+      if (c) config = { ...config, ...c };
+      const r = JSON.parse(localStorage.getItem(STORAGE_KEY_RECORDS));
+      if (Array.isArray(r)) records = r;
+    } catch (e) {}
+    document.getElementById("cfgBankSim").value = config.bankSim;
+    document.getElementById("cfgBankReal").value = config.bankReal;
+    document.getElementById("cfgStakePct").value = String(config.stakePct);
+    document.getElementById("filtroDash").value = config.mode;
+    updateHeader();
+  }
+
+  function saveState() {
+    localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify(config));
+    localStorage.setItem(STORAGE_KEY_RECORDS, JSON.stringify(records));
+    updateHeader();
+  }
+
+  function getSaldoActual(mode) {
+    const base = mode === "SIMULACRO" ? config.bankSim : config.bankReal;
+    const net = records
+      .filter(r => r.mode === mode && (r.estado === "GANADA" || r.estado === "PERDIDA"))
+      .reduce((acc, r) => acc + r.ganancia, 0);
+    return base + net;
+  }
+
+  function getStakeActual() {
+    const base = config.mode === "SIMULACRO" ? config.bankSim : config.bankReal;
+    return Math.round(base * config.stakePct);
+  }
+
+  function updateHeader() {
+    const btnSim = document.getElementById("btnModeSim");
+    const btnReal = document.getElementById("btnModeReal");
+    btnSim.className = "mode-btn" + (config.mode === "SIMULACRO" ? " active-sim" : "");
+    btnReal.className = "mode-btn" + (config.mode === "REAL" ? " active-real" : "");
+
+    const saldo = getSaldoActual(config.mode);
+    const stake = getStakeActual();
+    document.getElementById("hdrBankroll").textContent = `Saldo ${config.mode}: ${fmtCOP(saldo)}`;
+    document.getElementById("hdrStake").textContent = `Stake fijo (${(config.stakePct*100).toFixed(1)}%): ${fmtCOP(stake)}`;
+  }
+
+  function setMode(m) {
+    config.mode = m;
+    document.getElementById("filtroDash").value = m;
+    saveState();
+    renderPicks();
+    renderDashboard();
+  }
+
+  function guardarConfig() {
+    config.bankSim = Math.max(10000, Number(document.getElementById("cfgBankSim").value) || 1000000);
+    config.bankReal = Math.max(10000, Number(document.getElementById("cfgBankReal").value) || 1000000);
+    config.stakePct = Number(document.getElementById("cfgStakePct").value) || 0.02;
+    saveState();
+    renderPicks();
+    alert("Configuración guardada correctamente.");
+  }
+
+  function switchTab(name, btn) {
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+    document.getElementById("tab-" + name).classList.add("active");
+    if (btn) btn.classList.add("active");
+    if (name === "tablero") renderDashboard();
+    if (name === "historial") renderHistorial();
+  }
+
+  async function cargarPicksJson(manualClick = false) {
+    const statusEl = document.getElementById("syncStatus");
+    statusEl.textContent = "Sincronizando picks_live.json...";
+    try {
+      const resp = await fetch("./picks_live.json?t=" + Date.now());
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      const data = await resp.json();
+      livePicks = Array.isArray(data.picks_hoy) ? data.picks_hoy : [];
+      statusEl.textContent = `Actualizado: ${data.actualizado_fecha || "--"} ${data.actualizado_hora_col || ""} COL`;
+    } catch (e) {
+      statusEl.textContent = "Modo local/sin feed aún. Usa ➕ Manual o 🧪 Probar.";
+      if (manualClick && livePicks.length === 0) {
+        // mantener lista actual
+      }
+    }
+    renderPicks();
+  }
+
+  function toggleManualForm() {
+    const el = document.getElementById("manualFormCard");
+    el.style.display = el.style.display === "none" ? "block" : "none";
+  }
+
+  function agregarPickManual() {
+    const local = document.getElementById("mLocal").value.trim();
+    const visitante = document.getElementById("mVisitante").value.trim();
+    if (!local || !visitante) { alert("Escribe el equipo Local y Visitante."); return; }
+    const liga = document.getElementById("mLiga").value;
+    const perfil = document.getElementById("mPerfil").value;
+    const lam = Number(document.getElementById("mLambda").value) || 3.5;
+    const prob = Number(document.getElementById("mProb").value) || 86.4;
+    const avg25 = Number(document.getElementById("mAvg25").value) || 1.50;
+    const hoy = new Date().toISOString().slice(0, 10);
+
+    livePicks.unshift({
+      id: `${hoy}_manual_${Date.now()}`,
+      fecha: hoy,
+      perfil, liga, local, visitante,
+      hora_col: "Manual",
+      lambda: lam, prob,
+      avg_o25: avg25,
+      cuota_min_o15: perfil === "FRANCOTIRADOR" ? 1.12 : 1.14
+    });
+    toggleManualForm();
+    document.getElementById("mLocal").value = "";
+    document.getElementById("mVisitante").value = "";
+    renderPicks();
+  }
+
+  function cargarDemoPick() {
+    const hoy = new Date().toISOString().slice(0, 10);
+    livePicks = [{
+      id: `demo_${Date.now()}`,
+      fecha: hoy,
+      perfil: "FRANCOTIRADOR",
+      liga: "Bundesliga",
+      local: "Bayern Munich",
+      visitante: "Augsburg",
+      hora_col: "09:30 (Ejemplo)",
+      lambda: 3.74,
+      prob: 88.7,
+      avg_o25: 1.42,
+      cuota_min_o15: 1.12
+    }];
+    document.getElementById("syncStatus").textContent = "Ejemplo de simulacro cargado (puedes probar el registro).";
+    renderPicks();
+  }
+
+  function renderPicks() {
+    const cont = document.getElementById("picksContainer");
+    const stake = getStakeActual();
+
+    if (!livePicks.length) {
+      cont.innerHTML = `
+        <div class="card empty-state">
+          <div style="font-size:28px; margin-bottom:6px;">🛡️</div>
+          <strong>Sin partidos aprobados hoy</strong><br/>
+          Disciplina primero: si el modelo no filtra partidos en Bundesliga o Premier League, hoy no se opera.<br/><br/>
+          <span class="small">Puedes tocar <strong>🧪 Probar</strong> arriba para hacer un simulacro del flujo completo.</span>
+        </div>`;
+      return;
+    }
+
+    cont.innerHTML = livePicks.map((pk, idx) => {
+      const badgeCls = pk.perfil === "FRANCOTIRADOR" ? "b-franco" : "b-vol";
+      const minOdds = pk.cuota_min_o15 || (pk.perfil === "FRANCOTIRADOR" ? 1.12 : 1.14);
+      const qAlign = encodeURIComponent(`${pk.local} vs ${pk.visitante} sofascore alineaciones`);
+      const sofascoreUrl = `https://www.google.com/search?q=${qAlign}`;
+
+      return `
+        <div class="card" id="pick-card-${idx}">
+          <div class="card-title">
+            <span>${pk.local} vs ${pk.visitante}</span>
+            <span class="badge ${badgeCls}">${pk.perfil}</span>
+          </div>
+          <div class="small">${pk.liga} · ${pk.fecha} · ${pk.hora_col} COL</div>
+
+          <div class="metrics-grid">
+            <div class="metric-box"><div class="metric-lbl">Lambda</div><div class="metric-val">${Number(pk.lambda).toFixed(2)}</div></div>
+            <div class="metric-box"><div class="metric-lbl">Prob O1.5</div><div class="metric-val">${Number(pk.prob).toFixed(1)}%</div></div>
+            <div class="metric-box"><div class="metric-lbl">Avg &gt;2.5</div><div class="metric-val">${Number(pk.avg_o25).toFixed(2)}</div></div>
+            <div class="metric-box"><div class="metric-lbl">Cuota Mín</div><div class="metric-val">${minOdds.toFixed(2)}+</div></div>
+          </div>
+
+          <div class="checklist">
+            <div class="checklist-title">Checklist Regla 5 (30 min antes del partido)</div>
+            <label class="chk-row"><input type="checkbox" id="chk1-${idx}" /> <span>Juega el goleador titular (sin baja &gt;35% del xG)</span></label>
+            <label class="chk-row"><input type="checkbox" id="chk2-${idx}" /> <span>No es derbi, copa local ni choque cerrado "Big 6"</span></label>
+            <label class="chk-row"><input type="checkbox" id="chk3-${idx}" /> <span>Cuota Over 1.5 en Wplay es ≥ ${minOdds.toFixed(2)}</span></label>
+          </div>
+
+          <div class="stake-banner">
+            <span>Modo: <strong>${config.mode}</strong></span>
+            <span>Apostar fijo: <strong>${fmtCOP(stake)}</strong></span>
+          </div>
+
+          <div class="btn-row">
+            <a class="btn btn-secondary" href="${sofascoreUrl}" target="_blank" rel="noopener">🔍 Alineaciones</a>
+            <a class="btn btn-wplay" href="${WPLAY_URL}" target="_blank" rel="noopener">🎯 Abrir Wplay</a>
+          </div>
+
+          <div class="input-row">
+            <div style="flex:1;">
+              <label class="field-lbl" style="margin-top:0;">Cuota real Over 1.5 en Wplay</label>
+              <input type="number" step="0.01" id="odds-${idx}" value="1.15" />
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn btn-win" onclick="registrarPick(${idx}, 'GANADA')">✅ Ganada</button>
+            <button class="btn btn-loss" onclick="registrarPick(${idx}, 'PERDIDA')">❌ Perdida</button>
+            <button class="btn btn-skip" onclick="registrarPick(${idx}, 'DESCARTADA_R5')">🛡️ Descartada R5</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function registrarPick(idx, estado) {
+    const pk = livePicks[idx];
+    const cuota = Number(document.getElementById(`odds-${idx}`).value) || 1.15;
+    const c1 = document.getElementById(`chk1-${idx}`).checked;
+    const c2 = document.getElementById(`chk2-${idx}`).checked;
+    const c3 = document.getElementById(`chk3-${idx}`).checked;
+    const procesoOk = estado === "DESCARTADA_R5" ? true : (c1 && c2 && c3);
+    const stake = estado === "DESCARTADA_R5" ? 0 : getStakeActual();
+
+    let ganancia = 0;
+    if (estado === "GANADA") ganancia = Math.round(stake * (cuota - 1));
+    if (estado === "PERDIDA") ganancia = -stake;
+
+    records.unshift({
+      uid: Date.now(),
+      fecha: pk.fecha || new Date().toISOString().slice(0, 10),
+      mode: config.mode,
+      liga: pk.liga,
+      partido: `${pk.local} vs ${pk.visitante}`,
+      perfil: pk.perfil,
+      lambda: pk.lambda,
+      cuota_o15: cuota,
+      stake,
+      estado,
+      proceso_ok: procesoOk,
+      ganancia
+    });
+
+    livePicks.splice(idx, 1);
+    saveState();
+    renderPicks();
+    alert(`Registrado en ${config.mode}: ${estado}${estado !== "DESCARTADA_R5" ? " (" + fmtCOP(ganancia) + ")" : ""}`);
+  }
+
+  function calcStats(list) {
+    const jugadas = list.filter(r => r.estado === "GANADA" || r.estado === "PERDIDA");
+    const n = jugadas.length;
+    const wins = jugadas.filter(r => r.estado === "GANADA").length;
+    const losses = n - wins;
+    const hitRate = n ? (wins / n) * 100 : 0;
+    const totalStake = jugadas.reduce((a, r) => a + r.stake, 0);
+    const net = jugadas.reduce((a, r) => a + r.ganancia, 0);
+    const roi = totalStake ? (net / totalStake) * 100 : 0;
+    const avgOdds = n ? jugadas.reduce((a, r) => a + r.cuota_o15, 0) / n : 0;
+
+    // Racha máxima cronológica
+    let r = 0, maxR = 0;
+    [...jugadas].reverse().forEach(x => {
+      if (x.estado === "PERDIDA") { r++; maxR = Math.max(maxR, r); }
+      else { r = 0; }
+    });
+
+    const procOk = jugadas.filter(x => x.proceso_ok).length;
+    const procPct = n ? (procOk / n) * 100 : 0;
+    const descartadas = list.filter(x => x.estado === "DESCARTADA_R5").length;
+
+    return { n, wins, losses, hitRate, totalStake, net, roi, avgOdds, maxR, procPct, descartadas };
+  }
+
+  function buildBenchRows(st, bench) {
+    if (st.n === 0) {
+      return `<tr><td colspan="4" class="small" style="text-align:center; padding:12px;">Aún sin apuestas registradas en este perfil.</td></tr>`;
+    }
+    const clsHit = st.hitRate >= 90 ? "pill-ok" : (st.hitRate >= 86 ? "pill-warn" : "pill-bad");
+    const lblHit = st.hitRate >= 90 ? "🟢 Óptimo" : (st.hitRate >= 86 ? "🟡 Vigilar" : "🔴 Alerta");
+    const clsRoi = st.roi > 0 ? "pill-ok" : "pill-bad";
+    const lblRoi = st.roi > 0 ? "🟢 Positivo" : "🔴 Negativo";
+    const clsStr = st.maxR <= bench.streak ? "pill-ok" : "pill-bad";
+    const lblStr = st.maxR <= bench.streak ? "🟢 Normal" : "🔴 Supera V5";
+
+    return `
+      <tr><td>Apuestas</td><td class="num">${st.n} (${st.wins}G/${st.losses}P)</td><td class="num">${bench.n}</td><td class="num small">${st.n >= 15 ? "Válido" : "Calibrando"}</td></tr>
+      <tr><td>Acierto %</td><td class="num">${st.hitRate.toFixed(2)}%</td><td class="num">${bench.hit}%</td><td class="num ${clsHit}">${lblHit}</td></tr>
+      <tr><td>ROI %</td><td class="num">${st.roi >= 0 ? "+" : ""}${st.roi.toFixed(2)}%</td><td class="num">+${bench.roi115}%</td><td class="num ${clsRoi}">${lblRoi}</td></tr>
+      <tr><td>Cuota Prom.</td><td class="num">${st.avgOdds.toFixed(2)}</td><td class="num">&gt; ${bench.eq}</td><td class="num ${st.avgOdds > bench.eq ? "pill-ok" : "pill-bad"}">${st.avgOdds > bench.eq ? "🟢 Valor" : "🔴 Baja"}</td></tr>
+      <tr><td>Racha Fallos</td><td class="num">${st.maxR}</td><td class="num">≤ ${bench.streak}</td><td class="num ${clsStr}">${lblStr}</td></tr>
+    `;
+  }
+
+  function renderDashboard() {
+    const filtro = document.getElementById("filtroDash").value;
+    const filtered = filtro === "TODOS" ? records : records.filter(r => r.mode === filtro);
+    const stAll = calcStats(filtered);
+    const stFranco = calcStats(filtered.filter(r => r.perfil === "FRANCOTIRADOR"));
+    const stVol = calcStats(filtered.filter(r => r.perfil === "VOLUMEN"));
+
+    const pctBloque = Math.min(100, Math.round((stAll.n / 15) * 100));
+    const msgBloque = stAll.n < 15
+      ? `<div class="notice-amber"><strong>Bloque de calibración (${stAll.n}/15 apuestas):</strong> Evalúa tu disciplina de proceso antes de juzgar el ROI. Revisa los resultados en bloques de 15 partidos o al cerrar cada turno de 14 días.</div>`
+      : `<div class="notice"><strong>Muestra activa (${stAll.n} apuestas):</strong> Ya puedes comparar tu rendimiento real frente al benchmark V5.</div>`;
+
+    document.getElementById("bloqueProgreso").innerHTML = `
+      ${msgBloque}
+      <div class="progress-wrap"><div class="progress-bar" style="width:${pctBloque}%"></div></div>
+    `;
+
+    document.getElementById("kpiResumen").innerHTML = `
+      <div class="metric-box"><div class="metric-lbl">Jugadas</div><div class="metric-val">${stAll.n}</div></div>
+      <div class="metric-box"><div class="metric-lbl">Acierto</div><div class="metric-val">${stAll.hitRate.toFixed(1)}%</div></div>
+      <div class="metric-box"><div class="metric-lbl">Ganancia</div><div class="metric-val" style="color:${stAll.net >= 0 ? 'var(--green)' : 'var(--red)'}">${fmtCOP(stAll.net)}</div></div>
+      <div class="metric-box"><div class="metric-lbl">ROI</div><div class="metric-val">${stAll.roi >= 0 ? '+' : ''}${stAll.roi.toFixed(1)}%</div></div>
+    `;
+
+    document.getElementById("tblFranco").innerHTML = buildBenchRows(stFranco, BENCHMARK.FRANCOTIRADOR);
+    document.getElementById("tblVol").innerHTML = buildBenchRows(stVol, BENCHMARK.VOLUMEN);
+
+    document.getElementById("disciplinaBox").innerHTML = `
+      <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+        <span>Cumplimiento estricto 5 Reglas:</span>
+        <strong style="color:${stAll.procPct >= 90 || stAll.n === 0 ? 'var(--green)' : 'var(--amber)'}">${stAll.procPct.toFixed(0)}%</strong>
+      </div>
+      <div style="display:flex; justify-content:space-between;">
+        <span>Partidos filtrados/descartados por Regla 5:</span>
+        <strong>${stAll.descartadas}</strong>
+      </div>
+    `;
+  }
+
+  function renderHistorial() {
+    document.getElementById("histCount").textContent = records.length;
+    const list = document.getElementById("histList");
+    if (!records.length) {
+      list.innerHTML = `<div class="empty-state">Todavía no hay registros guardados.</div>`;
+      return;
+    }
+    list.innerHTML = records.map(r => {
+      const stBadge = r.estado === "GANADA" ? "b-real" : (r.estado === "PERDIDA" ? "b-red" : "b-sim");
+      const modeBadge = r.mode === "SIMULACRO" ? "b-sim" : "b-real";
+      return `
+        <div class="hist-item">
+          <div>
+            <div><strong>${r.partido}</strong> <span class="badge ${modeBadge}">${r.mode}</span></div>
+            <div class="small">${r.fecha} · ${r.liga} · ${r.perfil} · λ ${r.lambda} · @${r.cuota_o15}</div>
+            <div class="small">Proceso 5 Reglas: ${r.proceso_ok ? "✅ Sí" : "⚠️ No"}</div>
+          </div>
+          <div style="text-align:right;">
+            <span class="badge ${stBadge}">${r.estado}</span>
+            <div style="font-weight:700; margin-top:4px; color:${r.ganancia >= 0 ? 'var(--green)' : 'var(--red)'}">${fmtCOP(r.ganancia)}</div>
+            <button class="btn btn-secondary btn-sm" style="margin-top:4px; padding:3px 7px; font-size:10px;" onclick="borrarRegistro(${r.uid})">Borrar</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function borrarRegistro(uid) {
+    if (!confirm("¿Eliminar este registro de la bitácora?")) return;
+    records = records.filter(r => r.uid !== uid);
+    saveState();
+    renderHistorial();
+    renderDashboard();
+  }
+
+  function exportarCSV() {
+    if (!records.length) { alert("No hay datos para exportar."); return; }
+    const cols = ["fecha","mode","liga","partido","perfil","lambda","cuota_o15","stake","estado","proceso_ok","ganancia"];
+    const lines = [cols.join(",")];
+    records.forEach(r => {
+      lines.push(cols.map(c => `"${String(r[c] ?? "").replace(/"/g, '""')}"`).join(","));
+    });
+    descargarArchivo("bitacora_over15_v5.csv", "\uFEFF" + lines.join("\n"), "text/csv;charset=utf-8");
+  }
+
+  function exportarJSON() {
+    const payload = { config, records, exportado: new Date().toISOString() };
+    descargarArchivo("respaldo_over15_v5.json", JSON.stringify(payload, null, 2), "application/json");
+  }
+
+  function importarJSON(ev) {
+    const file = ev.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(reader.result);
+        if (Array.isArray(data.records)) {
+          records = data.records;
+          if (data.config) config = { ...config, ...data.config };
+          saveState();
+          renderHistorial();
+          renderDashboard();
+          alert(`Respaldo importado: ${records.length} registros.`);
+        }
+      } catch (e) {
+        alert("El archivo JSON no es válido.");
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function descargarArchivo(nombre, contenido, tipo) {
+    const blob = new Blob([contenido], { type: tipo });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = nombre; a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  loadState();
+  cargarPicksJson(false);
+</script>
+</body>
+</html>
