@@ -1,5 +1,6 @@
 import difflib
 import io
+import json
 import math
 import os
 import urllib.parse
@@ -10,11 +11,8 @@ import pandas as pd
 import requests
 
 # ==============================================================================
-# 1. CONFIGURACIÓN DEL MODELO EN PRODUCCIÓN (FASE 3 - CLOUD FIRST)
+# 1. CONFIGURACIÓN DEL MODELO EN PRODUCCIÓN (FASE 3/4 - CLOUD FIRST + APP)
 # ==============================================================================
-# Ligas validadas en Fase 2 (3 temporadas 2022-2025):
-# - Bundesliga (D1): 97.92% Francotirador
-# - Premier League (E0): 92.65% Francotirador
 LIGAS_PRODUCCION = [
     {
         "nombre": "Bundesliga",
@@ -39,20 +37,18 @@ MAX_AVG_O25 = 1.60
 DIAS_PAUSA_RECESO = 14
 DIAS_EXCLUSION_POSRECESO = 7
 
-# Horizonte de partidos a revisar (en horas desde ahora: 24h = partidos del día)
 HORAS_ADELANTE = 24
 TOP_MAX_ALERTAS = 3
 
-# Credenciales leídas desde GitHub Secrets (nunca escribir claves en el código)
+# Credenciales desde GitHub Secrets
 ODDS_API_KEY = os.environ.get("ODDS_API_KEY", "").strip()
 WHATSAPP_PHONE = os.environ.get("WHATSAPP_PHONE", "").strip()
 CALLMEBOT_APIKEY = os.environ.get("CALLMEBOT_APIKEY", "").strip()
 ENVIAR_SI_VACIO = os.environ.get("ENVIAR_SI_VACIO", "true").lower() == "true"
 
-# Zona horaria Colombia (UTC-5)
 TZ_COL = timezone(timedelta(hours=-5))
+ARCHIVO_PICKS_JSON = "picks_live.json"
 
-# Equivalencias comunes entre nombres de equipos en The Odds API y Football-Data.co.uk
 ALIAS_EQUIPOS = {
     # Premier League
     "manchester city": "Man City",
@@ -95,9 +91,6 @@ ALIAS_EQUIPOS = {
 }
 
 
-# ==============================================================================
-# 2. UTILIDADES MATEMÁTICAS Y DE TEMPORADA
-# ==============================================================================
 def prob_over_15(lambda_total: float) -> float:
     p_0 = math.exp(-lambda_total)
     p_1 = lambda_total * math.exp(-lambda_total)
@@ -105,7 +98,6 @@ def prob_over_15(lambda_total: float) -> float:
 
 
 def codigo_temporada_actual(ahora_utc: datetime) -> str:
-    """Devuelve el código de Football-Data (ej. '2627' para 2026-2027)."""
     anio = ahora_utc.year
     if ahora_utc.month >= 7:
         return f"{str(anio)[-2:]}{str(anio + 1)[-2:]}"
@@ -113,34 +105,23 @@ def codigo_temporada_actual(ahora_utc: datetime) -> str:
 
 
 def mapear_equipo(nombre_api: str, equipos_csv: list) -> str:
-    """Empareja el nombre de equipo de The Odds API con el nombre exacto en Football-Data."""
     if nombre_api in equipos_csv:
         return nombre_api
-
     clave = nombre_api.strip().lower()
     if clave in ALIAS_EQUIPOS and ALIAS_EQUIPOS[clave] in equipos_csv:
         return ALIAS_EQUIPOS[clave]
-
-    # Búsqueda por coincidencia aproximada
     mapa_lower = {e.lower(): e for e in equipos_csv}
     if clave in mapa_lower:
         return mapa_lower[clave]
-
     coincidencias = difflib.get_close_matches(clave, list(mapa_lower.keys()), n=1, cutoff=0.55)
     if coincidencias:
         return mapa_lower[coincidencias[0]]
-
-    # Último intento: subcadena
     for e_low, e_orig in mapa_lower.items():
         if e_low in clave or clave in e_low:
             return e_orig
-
     return nombre_api
 
 
-# ==============================================================================
-# 3. DESCARGA DE HISTORIAL ACTUAL (FOOTBALL-DATA.CO.UK)
-# ==============================================================================
 def cargar_historial_liga(fd_code: str, ahora_utc: datetime):
     temp_code = codigo_temporada_actual(ahora_utc)
     url = f"https://www.football-data.co.uk/mmz4281/{temp_code}/{fd_code}.csv"
@@ -181,9 +162,6 @@ def cargar_historial_liga(fd_code: str, ahora_utc: datetime):
     return hist_local, hist_visitante, equipos, ultima_fecha
 
 
-# ==============================================================================
-# 4. DESCARGA DE PARTIDOS Y CUOTAS DEL DÍA (THE ODDS API)
-# ==============================================================================
 def obtener_partidos_y_cuotas(odds_sport: str, ahora_utc: datetime):
     url = f"https://api.the-odds-api.com/v4/sports/{odds_sport}/odds/"
     params = {
@@ -233,12 +211,40 @@ def obtener_partidos_y_cuotas(odds_sport: str, ahora_utc: datetime):
     return candidatos
 
 
-# ==============================================================================
-# 5. ENVÍO A WHATSAPP VÍA CALLMEBOT
-# ==============================================================================
+def guardar_picks_json(fecha_col: str, hora_col_act: str, top_picks: list):
+    """Guarda picks_live.json para que la App Web/PWA los cargue automáticamente."""
+    historial = []
+    if os.path.exists(ARCHIVO_PICKS_JSON):
+        try:
+            with open(ARCHIVO_PICKS_JSON, "r", encoding="utf-8") as f:
+                prev = json.load(f)
+                historial = prev.get("historial_picks", [])
+        except Exception:
+            historial = []
+
+    ids_existentes = {item.get("id") for item in historial}
+    for pk in top_picks:
+        if pk["id"] not in ids_existentes:
+            historial.insert(0, pk)
+
+    # Conservar los últimos 60 picks históricos en el feed
+    historial = historial[:60]
+
+    payload = {
+        "actualizado_fecha": fecha_col,
+        "actualizado_hora_col": hora_col_act,
+        "modelo": "Over 1.5 V5 Calibrado (Bundesliga + Premier League)",
+        "picks_hoy": top_picks,
+        "historial_picks": historial,
+    }
+    with open(ARCHIVO_PICKS_JSON, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=2)
+    print(f"Archivo {ARCHIVO_PICKS_JSON} actualizado ({len(top_picks)} picks hoy).")
+
+
 def enviar_whatsapp(mensaje: str):
     if not WHATSAPP_PHONE or not CALLMEBOT_APIKEY:
-        print("[AVISO] Faltan WHATSAPP_PHONE o CALLMEBOT_APIKEY. Mostrando mensaje solo en consola:\n")
+        print("[AVISO] Faltan WHATSAPP_PHONE o CALLMEBOT_APIKEY. Mensaje en consola:\n")
         print(mensaje)
         return
 
@@ -251,15 +257,14 @@ def enviar_whatsapp(mensaje: str):
     print(f"Respuesta CallMeBot (HTTP {r.status_code}): {r.text[:150]}")
 
 
-# ==============================================================================
-# 6. EJECUCIÓN DIARIA PRINCIPAL
-# ==============================================================================
 def main():
     if not ODDS_API_KEY:
         raise ValueError("Falta configurar el Secret ODDS_API_KEY en GitHub.")
 
     ahora_utc = datetime.now(timezone.utc)
-    fecha_col = ahora_utc.astimezone(TZ_COL).strftime("%Y-%m-%d")
+    ahora_col = ahora_utc.astimezone(TZ_COL)
+    fecha_col = ahora_col.strftime("%Y-%m-%d")
+    hora_col_act = ahora_col.strftime("%H:%M")
     picks = []
 
     for cfg in LIGAS_PRODUCCION:
@@ -281,11 +286,10 @@ def main():
         print(f"  Partidos en las próximas {HORAS_ADELANTE}h: {len(partidos_hoy)}")
 
         for p in partidos_hoy:
-            # Regla 5 (automática): verificar si la liga vuelve de pausa >= 14 días
             if ultima_fecha is not None:
                 dias_desde_ultimo = (p["dt_utc"].replace(tzinfo=None) - ultima_fecha.to_pydatetime()).days
                 if dias_desde_ultimo >= DIAS_PAUSA_RECESO:
-                    print(f"  [Descartado Regla 5 Posreceso] {p['home_api']} vs {p['away_api']} (pausa de {dias_desde_ultimo} días)")
+                    print(f"  [Descartado Regla 5 Posreceso] {p['home_api']} vs {p['away_api']}")
                     continue
 
             home = mapear_equipo(p["home_api"], equipos_csv)
@@ -295,7 +299,6 @@ def main():
             a_stats = hist_v.get(away, [])[-VENTANA_ULTIMOS:]
 
             if len(h_stats) < MIN_PARTIDOS_HISTORIAL or len(a_stats) < MIN_PARTIDOS_HISTORIAL:
-                print(f"  [Sin historial suficiente] {home} ({len(h_stats)}) vs {away} ({len(a_stats)})")
                 continue
 
             h_atk = np.mean([x[0] for x in h_stats])
@@ -310,7 +313,6 @@ def main():
             prob = prob_over_15(lam_total)
             cuota_justa = 1.0 / prob
 
-            # Evaluar compuertas calibradas V5
             pasa_r2 = (h_cons >= UMBRAL_CONSISTENCIA) and (a_cons >= UMBRAL_CONSISTENCIA)
             pasa_r3 = (h_def >= MIN_DEFENSA_CONTRA) and (a_def >= MIN_DEFENSA_CONTRA)
             pasa_r4 = pd.notna(p["avg_o25"]) and (p["avg_o25"] <= MAX_AVG_O25)
@@ -318,8 +320,12 @@ def main():
             if pasa_r2 and pasa_r3 and pasa_r4 and lam_total >= UMBRAL_LAMBDA_VOLUMEN:
                 perfil = "FRANCOTIRADOR" if lam_total >= UMBRAL_LAMBDA_FRANCOTIRADOR else "VOLUMEN"
                 hora_col = p["dt_utc"].astimezone(TZ_COL).strftime("%H:%M")
+                cuota_min = 1.12 if perfil == "FRANCOTIRADOR" else 1.14
+                pick_id = f"{fecha_col}_{liga}_{home}_vs_{away}".replace(" ", "_")
 
                 picks.append({
+                    "id": pick_id,
+                    "fecha": fecha_col,
                     "perfil": perfil,
                     "prioridad": 1 if perfil == "FRANCOTIRADOR" else 2,
                     "liga": liga,
@@ -330,11 +336,14 @@ def main():
                     "prob": round(prob * 100, 1),
                     "cuota_justa": round(cuota_justa, 2),
                     "avg_o25": round(p["avg_o25"], 2),
+                    "cuota_min_o15": cuota_min,
                 })
 
-    # Ordenar: primero Francotirador, luego mayor Lambda
     picks.sort(key=lambda x: (x["prioridad"], -x["lambda"]))
     top_picks = picks[:TOP_MAX_ALERTAS]
+
+    # Siempre guardar picks_live.json para la App
+    guardar_picks_json(fecha_col, hora_col_act, top_picks)
 
     if not top_picks:
         if ENVIAR_SI_VACIO:
@@ -354,7 +363,7 @@ def main():
         "",
     ]
     for idx, pk in enumerate(top_picks, start=1):
-        cuota_min = "1.12+" if pk["perfil"] == "FRANCOTIRADOR" else "1.14+"
+        cuota_min = f"{pk['cuota_min_o15']:.2f}+"
         lineas.append(
             f"{idx}. [{pk['perfil']}] | {pk['liga']} | {pk['local']} vs {pk['visitante']} ({pk['hora_col']} COL)\n"
             f"   Lambda: {pk['lambda']:.2f} | Prob: {pk['prob']:.1f}% | Avg>2.5: {pk['avg_o25']:.2f} | Cuota min O1.5: {cuota_min}"
