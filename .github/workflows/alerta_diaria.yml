@@ -1,0 +1,31 @@
+name: Alerta Diaria Over 1.5 WhatsApp
+
+on:
+  schedule:
+    # 12:00 UTC = 7:00 AM hora Colombia (todos los dias)
+    - cron: '0 12 * * *'
+  workflow_dispatch:
+    # Permite ejecutarlo manualmente con un boton desde el celular o PC
+
+jobs:
+  ejecutar-alerta:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar codigo del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar librerias
+        run: pip install -r requirements.txt
+
+      - name: Ejecutar modelo Over 1.5 y enviar WhatsApp
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          WHATSAPP_PHONE: ${{ secrets.WHATSAPP_PHONE }}
+          CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
+          ENVIAR_SI_VACIO: "true"
+        run: python alerta_diaria_over15.py
