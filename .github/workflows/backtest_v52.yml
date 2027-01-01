@@ -1,0 +1,22 @@
+name: Backtest Comparativo V5.2 (Manual)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  correr-backtest-v52:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar codigo del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar librerias de backtest
+        run: pip install pandas numpy requests scipy
+
+      - name: Ejecutar backtest V5.2 (V5 vs Dixon-Coles vs Over 2.0)
+        run: python backtest_comparativo_v52.py
