@@ -13,9 +13,9 @@ import pandas as pd
 import requests
 
 # ==============================================================================
-# 1. CONFIGURACIÓN DEL MODELO EN PRODUCCIÓN (V5.1 - DIAGNÓSTICO SILENCIOSO)
+# 1. CONFIGURACIÓN DEL MODELO EN PRODUCCIÓN (V5.1.1 - DIAGNÓSTICO + FECHA EXACTA)
 # ==============================================================================
-VERSION_MODELO = "V5.1"
+VERSION_MODELO = "V5.1.1"
 
 LIGAS_PRODUCCION = [
     {
@@ -424,7 +424,7 @@ def guardar_picks_json(fecha_col: str, hora_col_act: str, top_picks: list):
         "version": VERSION_MODELO,
         "actualizado_fecha": fecha_col,
         "actualizado_hora_col": hora_col_act,
-        "modelo": "Over 1.5 V5.1 (Núcleo V5 + Diagnóstico Clima/xG Real)",
+        "modelo": "Over 1.5 V5.1.1 (Núcleo V5 + Diagnóstico Clima/xG Real + Fecha Exacta)",
         "picks_hoy": top_picks,
         "historial_picks": historial,
     }
@@ -516,9 +516,12 @@ def main():
 
             if pasa_r2 and pasa_r3 and pasa_r4 and lam_total >= UMBRAL_LAMBDA_VOLUMEN:
                 perfil = "FRANCOTIRADOR" if lam_total >= UMBRAL_LAMBDA_FRANCOTIRADOR else "VOLUMEN"
-                hora_col = p["dt_utc"].astimezone(TZ_COL).strftime("%H:%M")
+                # Fecha y hora exactas del partido en hora Colombia (corrige partidos del día siguiente)
+                dt_col_partido = p["dt_utc"].astimezone(TZ_COL)
+                fecha_partido = dt_col_partido.strftime("%Y-%m-%d")
+                hora_col = dt_col_partido.strftime("%H:%M")
                 cuota_min = 1.12 if perfil == "FRANCOTIRADOR" else 1.14
-                pick_id = f"{fecha_col}_{liga}_{home}_vs_{away}".replace(" ", "_")
+                pick_id = f"{fecha_partido}_{liga}_{home}_vs_{away}".replace(" ", "_")
 
                 # Capa V5.1: Diagnóstico silencioso (nunca bloquea el pick si falla)
                 diag_clima = obtener_clima_partido(home, p["dt_utc"])
@@ -526,7 +529,7 @@ def main():
 
                 picks.append({
                     "id": pick_id,
-                    "fecha": fecha_col,
+                    "fecha": fecha_partido,
                     "perfil": perfil,
                     "prioridad": 1 if perfil == "FRANCOTIRADOR" else 2,
                     "liga": liga,
@@ -569,7 +572,7 @@ def main():
     for idx, pk in enumerate(top_picks, start=1):
         cuota_min = f"{pk['cuota_min_o15']:.2f}+"
         lineas.append(
-            f"{idx}. [{pk['perfil']}] | {pk['liga']} | {pk['local']} vs {pk['visitante']} ({pk['hora_col']} COL)\n"
+            f"{idx}. [{pk['perfil']}] | {pk['liga']} | {pk['local']} vs {pk['visitante']} ({pk['fecha']} {pk['hora_col']} COL)\n"
             f"   Lambda: {pk['lambda']:.2f} | Prob: {pk['prob']:.1f}% | Avg>2.5: {pk['avg_o25']:.2f} | Cuota min O1.5: {cuota_min}"
         )
 
