@@ -1,7 +1,60 @@
 {
-  "actualizado_fecha": "2026-12-31",
-  "actualizado_hora_col": "17:24",
-  "modelo": "Over 1.5 V5 Calibrado (Bundesliga + Premier League)",
-  "picks_hoy": [],
-  "historial_picks": []
+  "version": "V5.1",
+  "actualizado_fecha": "2027-01-01",
+  "actualizado_hora_col": "11:25",
+  "modelo": "Over 1.5 V5.1 (Núcleo V5 + Diagnóstico Clima/xG Real)",
+  "picks_hoy": [
+    {
+      "id": "2027-01-01_Premier_League_Arsenal_vs_Ipswich",
+      "fecha": "2027-01-01",
+      "perfil": "VOLUMEN",
+      "prioridad": 2,
+      "liga": "Premier League",
+      "local": "Arsenal",
+      "visitante": "Ipswich",
+      "hora_col": "10:00",
+      "lambda": 3.36,
+      "prob": 84.8,
+      "cuota_justa": 1.18,
+      "avg_o25": 1.42,
+      "cuota_min_o15": 1.14,
+      "diagnostico_v51": {
+        "clima": {
+          "temp_c": 4.9,
+          "lluvia_mm": 0.0,
+          "viento_kmh": 11.2,
+          "adverso": false,
+          "estado": "Normal"
+        },
+        "xg_real": null
+      }
+    }
+  ],
+  "historial_picks": [
+    {
+      "id": "2027-01-01_Premier_League_Arsenal_vs_Ipswich",
+      "fecha": "2027-01-01",
+      "perfil": "VOLUMEN",
+      "prioridad": 2,
+      "liga": "Premier League",
+      "local": "Arsenal",
+      "visitante": "Ipswich",
+      "hora_col": "10:00",
+      "lambda": 3.36,
+      "prob": 84.8,
+      "cuota_justa": 1.18,
+      "avg_o25": 1.42,
+      "cuota_min_o15": 1.14,
+      "diagnostico_v51": {
+        "clima": {
+          "temp_c": 4.9,
+          "lluvia_mm": 0.0,
+          "viento_kmh": 11.2,
+          "adverso": false,
+          "estado": "Normal"
+        },
+        "xg_real": null
+      }
+    }
+  ]
 }
