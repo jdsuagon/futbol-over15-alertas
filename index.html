@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>Over 1.5 V5 — Asistente & Bitácora</title>
+  <title>Over 1.5 V5.1 — Asistente & Bitácora</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -74,6 +74,16 @@
     }
     .metric-lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; }
     .metric-val { font-size: 14px; font-weight: 700; margin-top: 2px; }
+    .diag-box {
+      background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 10px; padding: 9px 10px; margin: 10px 0; font-size: 12px;
+    }
+    .diag-box.warn {
+      background: rgba(245, 158, 11, 0.12); border-color: rgba(245, 158, 11, 0.45);
+    }
+    .diag-title { font-size: 11px; font-weight: 700; color: var(--blue); text-transform: uppercase; margin-bottom: 5px; }
+    .diag-box.warn .diag-title { color: var(--amber); }
+    .diag-row { display: flex; justify-content: space-between; gap: 8px; margin-top: 3px; }
     .checklist { background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin: 10px 0; }
     .checklist-title { font-size: 12px; font-weight: 700; color: var(--amber); margin-bottom: 6px; }
     .chk-row { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0; font-size: 13px; cursor: pointer; }
@@ -143,7 +153,7 @@
 
 <header>
   <div class="header-top">
-    <div class="brand">Over 1.5 <span>V5</span> · Wplay</div>
+    <div class="brand">Over 1.5 <span>V5.1</span> · Wplay</div>
     <div class="mode-switch">
       <button id="btnModeSim" class="mode-btn" onclick="setMode('SIMULACRO')">SIMULACRO</button>
       <button id="btnModeReal" class="mode-btn" onclick="setMode('REAL')">REAL</button>
@@ -308,7 +318,7 @@
         <li><strong style="color:var(--text);">1. Desconecta el Wi-Fi corporativo:</strong> Usa únicamente tus <strong>datos móviles (4G/5G)</strong> en el celular Android. Nunca uses VPN con Wplay (Coljuegos exige IP de Colombia).</li>
         <li><strong style="color:var(--text);">2. Revisa 30 min antes:</strong> Toca <em>Ver alineaciones</em> para confirmar que juegue el goleador titular y que no sea derbi/Big 6.</li>
         <li><strong style="color:var(--text);">3. Ejecuta en Wplay:</strong> Toca <em>Abrir Wplay</em>, busca el partido → <strong>Total de goles → Más de 1.5</strong>, verifica cuota mínima (≥ 1.12 Francotirador / ≥ 1.14 Volumen) y apuesta tu stake fijo.</li>
-        <li><strong style="color:var(--text);">4. Si no hay señal en campo:</strong> No fuerces la jugada. Disciplina primero: si no puedes validar alineación y cuota, se omite el partido.</li>
+        <li><strong style="color:var(--text);">4. Diagnóstico V5.1:</strong> El clima (Open-Meteo) y el xG real (Understat) son informativos; no cambian las reglas V5, pero quedan guardados en tu historial para auditar cualquier fallo.</li>
       </ul>
     </div>
   </section>
@@ -323,6 +333,7 @@
 </nav>
 
 <script>
+  // Mismas llaves de V5.0 para conservar intacto todo tu historial previo
   const STORAGE_KEY_RECORDS = "over15_v5_records_v1";
   const STORAGE_KEY_CONFIG = "over15_v5_config_v1";
   const WPLAY_URL = "https://apuestas.wplay.co/es";
@@ -425,12 +436,10 @@
       if (!resp.ok) throw new Error("HTTP " + resp.status);
       const data = await resp.json();
       livePicks = Array.isArray(data.picks_hoy) ? data.picks_hoy : [];
-      statusEl.textContent = `Actualizado: ${data.actualizado_fecha || "--"} ${data.actualizado_hora_col || ""} COL`;
+      const ver = data.version ? ` (${data.version})` : "";
+      statusEl.textContent = `Actualizado${ver}: ${data.actualizado_fecha || "--"} ${data.actualizado_hora_col || ""} COL`;
     } catch (e) {
       statusEl.textContent = "Modo local/sin feed aún. Usa ➕ Manual o 🧪 Probar.";
-      if (manualClick && livePicks.length === 0) {
-        // mantener lista actual
-      }
     }
     renderPicks();
   }
@@ -458,7 +467,8 @@
       hora_col: "Manual",
       lambda: lam, prob,
       avg_o25: avg25,
-      cuota_min_o15: perfil === "FRANCOTIRADOR" ? 1.12 : 1.14
+      cuota_min_o15: perfil === "FRANCOTIRADOR" ? 1.12 : 1.14,
+      diagnostico_v51: null
     });
     toggleManualForm();
     document.getElementById("mLocal").value = "";
@@ -479,10 +489,37 @@
       lambda: 3.74,
       prob: 88.7,
       avg_o25: 1.42,
-      cuota_min_o15: 1.12
+      cuota_min_o15: 1.12,
+      diagnostico_v51: {
+        clima: { temp_c: 6.4, lluvia_mm: 0.2, viento_kmh: 14.5, adverso: false, estado: "Normal" },
+        xg_real: { lambda_xg_real: 3.58, prob_xg_real: 87.2, local_xg: 2.61, visitante_xg: 0.94 }
+      }
     }];
-    document.getElementById("syncStatus").textContent = "Ejemplo de simulacro cargado (puedes probar el registro).";
+    document.getElementById("syncStatus").textContent = "Ejemplo V5.1 cargado (incluye diagnóstico clima + xG real).";
     renderPicks();
+  }
+
+  function renderDiagBox(diag) {
+    if (!diag || (!diag.clima && !diag.xg_real)) return "";
+    const clima = diag.clima;
+    const xg = diag.xg_real;
+    const isWarn = clima && clima.adverso;
+
+    const climaTxt = clima
+      ? `${clima.estado} · ${clima.temp_c}°C · Lluvia ${clima.lluvia_mm}mm · Viento ${clima.viento_kmh} km/h`
+      : "No disponible";
+
+    const xgTxt = xg
+      ? `λ xG Real: ${Number(xg.lambda_xg_real).toFixed(2)} (${Number(xg.prob_xg_real).toFixed(1)}%)`
+      : "No disponible";
+
+    return `
+      <div class="diag-box ${isWarn ? 'warn' : ''}">
+        <div class="diag-title">${isWarn ? '⚠️ Diagnóstico V5.1 (Clima Adverso)' : '📡 Diagnóstico V5.1 (Informativo)'}</div>
+        <div class="diag-row"><span class="small">Clima estadio:</span><span>${climaTxt}</span></div>
+        <div class="diag-row"><span class="small">Understat xG:</span><span>${xgTxt}</span></div>
+      </div>
+    `;
   }
 
   function renderPicks() {
@@ -495,7 +532,7 @@
           <div style="font-size:28px; margin-bottom:6px;">🛡️</div>
           <strong>Sin partidos aprobados hoy</strong><br/>
           Disciplina primero: si el modelo no filtra partidos en Bundesliga o Premier League, hoy no se opera.<br/><br/>
-          <span class="small">Puedes tocar <strong>🧪 Probar</strong> arriba para hacer un simulacro del flujo completo.</span>
+          <span class="small">Puedes tocar <strong>🧪 Probar</strong> arriba para ver el nuevo Diagnóstico V5.1.</span>
         </div>`;
       return;
     }
@@ -520,6 +557,8 @@
             <div class="metric-box"><div class="metric-lbl">Avg &gt;2.5</div><div class="metric-val">${Number(pk.avg_o25).toFixed(2)}</div></div>
             <div class="metric-box"><div class="metric-lbl">Cuota Mín</div><div class="metric-val">${minOdds.toFixed(2)}+</div></div>
           </div>
+
+          ${renderDiagBox(pk.diagnostico_v51)}
 
           <div class="checklist">
             <div class="checklist-title">Checklist Regla 5 (30 min antes del partido)</div>
@@ -568,6 +607,10 @@
     if (estado === "GANADA") ganancia = Math.round(stake * (cuota - 1));
     if (estado === "PERDIDA") ganancia = -stake;
 
+    const diag = pk.diagnostico_v51 || {};
+    const climaEstado = diag.clima ? diag.clima.estado : "";
+    const lamXgReal = diag.xg_real ? diag.xg_real.lambda_xg_real : "";
+
     records.unshift({
       uid: Date.now(),
       fecha: pk.fecha || new Date().toISOString().slice(0, 10),
@@ -576,6 +619,8 @@
       partido: `${pk.local} vs ${pk.visitante}`,
       perfil: pk.perfil,
       lambda: pk.lambda,
+      lambda_xg_real: lamXgReal,
+      clima_estado: climaEstado,
       cuota_o15: cuota,
       stake,
       estado,
@@ -600,7 +645,6 @@
     const roi = totalStake ? (net / totalStake) * 100 : 0;
     const avgOdds = n ? jugadas.reduce((a, r) => a + r.cuota_o15, 0) / n : 0;
 
-    // Racha máxima cronológica
     let r = 0, maxR = 0;
     [...jugadas].reverse().forEach(x => {
       if (x.estado === "PERDIDA") { r++; maxR = Math.max(maxR, r); }
@@ -683,11 +727,15 @@
     list.innerHTML = records.map(r => {
       const stBadge = r.estado === "GANADA" ? "b-real" : (r.estado === "PERDIDA" ? "b-red" : "b-sim");
       const modeBadge = r.mode === "SIMULACRO" ? "b-sim" : "b-real";
+      const extraDiag = (r.lambda_xg_real || r.clima_estado)
+        ? `<div class="small">Diag V5.1: ${r.lambda_xg_real ? 'λxG ' + r.lambda_xg_real : ''}${r.lambda_xg_real && r.clima_estado ? ' · ' : ''}${r.clima_estado || ''}</div>`
+        : "";
       return `
         <div class="hist-item">
           <div>
             <div><strong>${r.partido}</strong> <span class="badge ${modeBadge}">${r.mode}</span></div>
             <div class="small">${r.fecha} · ${r.liga} · ${r.perfil} · λ ${r.lambda} · @${r.cuota_o15}</div>
+            ${extraDiag}
             <div class="small">Proceso 5 Reglas: ${r.proceso_ok ? "✅ Sí" : "⚠️ No"}</div>
           </div>
           <div style="text-align:right;">
@@ -710,17 +758,17 @@
 
   function exportarCSV() {
     if (!records.length) { alert("No hay datos para exportar."); return; }
-    const cols = ["fecha","mode","liga","partido","perfil","lambda","cuota_o15","stake","estado","proceso_ok","ganancia"];
+    const cols = ["fecha","mode","liga","partido","perfil","lambda","lambda_xg_real","clima_estado","cuota_o15","stake","estado","proceso_ok","ganancia"];
     const lines = [cols.join(",")];
     records.forEach(r => {
       lines.push(cols.map(c => `"${String(r[c] ?? "").replace(/"/g, '""')}"`).join(","));
     });
-    descargarArchivo("bitacora_over15_v5.csv", "\uFEFF" + lines.join("\n"), "text/csv;charset=utf-8");
+    descargarArchivo("bitacora_over15_v51.csv", "\uFEFF" + lines.join("\n"), "text/csv;charset=utf-8");
   }
 
   function exportarJSON() {
     const payload = { config, records, exportado: new Date().toISOString() };
-    descargarArchivo("respaldo_over15_v5.json", JSON.stringify(payload, null, 2), "application/json");
+    descargarArchivo("respaldo_over15_v51.json", JSON.stringify(payload, null, 2), "application/json");
   }
 
   function importarJSON(ev) {

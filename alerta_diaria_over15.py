@@ -1,8 +1,10 @@
+import codecs
 import difflib
 import io
 import json
 import math
 import os
+import re
 import urllib.parse
 from datetime import datetime, timedelta, timezone
 
@@ -11,22 +13,26 @@ import pandas as pd
 import requests
 
 # ==============================================================================
-# 1. CONFIGURACIÓN DEL MODELO EN PRODUCCIÓN (FASE 3/4 - CLOUD FIRST + APP)
+# 1. CONFIGURACIÓN DEL MODELO EN PRODUCCIÓN (V5.1 - DIAGNÓSTICO SILENCIOSO)
 # ==============================================================================
+VERSION_MODELO = "V5.1"
+
 LIGAS_PRODUCCION = [
     {
         "nombre": "Bundesliga",
         "fd_code": "D1",
         "odds_sport": "soccer_germany_bundesliga",
+        "understat_slug": "Bundesliga",
     },
     {
         "nombre": "Premier League",
         "fd_code": "E0",
         "odds_sport": "soccer_epl",
+        "understat_slug": "EPL",
     },
 ]
 
-# Parámetros calibrados V5
+# Parámetros calibrados V5 (INTOCABLES)
 MIN_PARTIDOS_HISTORIAL = 6
 VENTANA_ULTIMOS = 10
 UMBRAL_LAMBDA_FRANCOTIRADOR = 3.4
@@ -36,6 +42,10 @@ MIN_DEFENSA_CONTRA = 0.85
 MAX_AVG_O25 = 1.60
 DIAS_PAUSA_RECESO = 14
 DIAS_EXCLUSION_POSRECESO = 7
+
+# Umbrales informativos de clima adverso (Open-Meteo)
+UMBRAL_LLUVIA_MM = 2.0
+UMBRAL_VIENTO_KMH = 35.0
 
 HORAS_ADELANTE = 24
 TOP_MAX_ALERTAS = 3
@@ -64,6 +74,8 @@ ALIAS_EQUIPOS = {
     "leeds united": "Leeds",
     "sheffield united": "Sheffield United",
     "afc bournemouth": "Bournemouth",
+    "burnley fc": "Burnley",
+    "sunderland afc": "Sunderland",
     # Bundesliga
     "bayern munich": "Bayern Munich",
     "fc bayern munchen": "Bayern Munich",
@@ -90,6 +102,56 @@ ALIAS_EQUIPOS = {
     "hamburger sv": "Hamburg",
 }
 
+# Coordenadas aproximadas de estadios (lat, lon) para diagnóstico de clima Open-Meteo
+COORDS_ESTADIOS = {
+    # Premier League
+    "Arsenal": (51.5549, -0.1084),
+    "Aston Villa": (52.5092, -1.8848),
+    "Bournemouth": (50.7352, -1.8383),
+    "Brentford": (51.4907, -0.2886),
+    "Brighton": (50.8616, -0.0837),
+    "Burnley": (53.7890, -2.2302),
+    "Chelsea": (51.4817, -0.1910),
+    "Crystal Palace": (51.3983, -0.0855),
+    "Everton": (53.4388, -2.9664),
+    "Fulham": (51.4749, -0.2217),
+    "Ipswich": (52.0544, 1.1448),
+    "Leeds": (53.7778, -1.5722),
+    "Leicester": (52.6204, -1.1422),
+    "Liverpool": (53.4308, -2.9608),
+    "Man City": (53.4831, -2.2004),
+    "Man United": (53.4631, -2.2913),
+    "Newcastle": (54.9756, -1.6217),
+    "Nott'm Forest": (52.9399, -1.1329),
+    "Sheffield United": (53.3703, -1.4709),
+    "Southampton": (50.9058, -1.3910),
+    "Sunderland": (54.9144, -1.3882),
+    "Tottenham": (51.6043, -0.0664),
+    "West Ham": (51.5387, -0.0166),
+    "Wolves": (52.5902, -2.1304),
+    # Bundesliga
+    "Augsburg": (48.3232, 10.8859),
+    "Bayern Munich": (48.2188, 11.6247),
+    "Bochum": (51.4900, 7.2367),
+    "Dortmund": (51.4926, 7.4518),
+    "Ein Frankfurt": (50.0686, 8.6454),
+    "FC Koln": (50.9335, 6.8750),
+    "Freiburg": (48.0211, 7.8297),
+    "Hamburg": (53.5872, 9.8986),
+    "Heidenheim": (48.6685, 10.1394),
+    "Hoffenheim": (49.2380, 8.8876),
+    "Holstein Kiel": (54.3492, 10.1236),
+    "Leverkusen": (51.0383, 7.0022),
+    "M'gladbach": (51.1746, 6.3855),
+    "Mainz": (49.9840, 8.2244),
+    "RB Leipzig": (51.3458, 12.3482),
+    "St Pauli": (53.5546, 9.9677),
+    "Stuttgart": (48.7923, 9.2320),
+    "Union Berlin": (52.4573, 13.5681),
+    "Werder Bremen": (53.0664, 8.8376),
+    "Wolfsburg": (52.4326, 10.8039),
+}
+
 
 def prob_over_15(lambda_total: float) -> float:
     p_0 = math.exp(-lambda_total)
@@ -97,11 +159,13 @@ def prob_over_15(lambda_total: float) -> float:
     return 1.0 - (p_0 + p_1)
 
 
+def anio_inicio_temporada(ahora_utc: datetime) -> int:
+    return ahora_utc.year if ahora_utc.month >= 7 else ahora_utc.year - 1
+
+
 def codigo_temporada_actual(ahora_utc: datetime) -> str:
-    anio = ahora_utc.year
-    if ahora_utc.month >= 7:
-        return f"{str(anio)[-2:]}{str(anio + 1)[-2:]}"
-    return f"{str(anio - 1)[-2:]}{str(anio)[-2:]}"
+    anio = anio_inicio_temporada(ahora_utc)
+    return f"{str(anio)[-2:]}{str(anio + 1)[-2:]}"
 
 
 def mapear_equipo(nombre_api: str, equipos_csv: list) -> str:
@@ -122,6 +186,134 @@ def mapear_equipo(nombre_api: str, equipos_csv: list) -> str:
     return nombre_api
 
 
+# ==============================================================================
+# 2. CAPA DIAGNÓSTICO SILENCIOSO V5.1 (BLINDADA CON TRY/EXCEPT)
+# ==============================================================================
+def obtener_clima_partido(equipo_local: str, dt_partido_utc: datetime):
+    """Consulta Open-Meteo (100% gratis, sin API key) para la hora exacta del partido."""
+    try:
+        coords = COORDS_ESTADIOS.get(equipo_local)
+        if not coords:
+            return None
+        lat, lon = coords
+        fecha_iso = dt_partido_utc.strftime("%Y-%m-%d")
+        hora_objetivo = dt_partido_utc.strftime("%Y-%m-%dT%H:00")
+
+        url = "https://api.open-meteo.com/v1/forecast"
+        params = {
+            "latitude": lat,
+            "longitude": lon,
+            "hourly": "temperature_2m,precipitation,wind_speed_10m",
+            "timezone": "UTC",
+            "start_date": fecha_iso,
+            "end_date": fecha_iso,
+        }
+        r = requests.get(url, params=params, timeout=12)
+        r.raise_for_status()
+        hourly = r.json().get("hourly", {})
+        tiempos = hourly.get("time", [])
+        if hora_objetivo not in tiempos:
+            return None
+
+        idx = tiempos.index(hora_objetivo)
+        temp = float(hourly["temperature_2m"][idx])
+        lluvia = float(hourly["precipitation"][idx])
+        viento = float(hourly["wind_speed_10m"][idx])
+        adverso = (lluvia >= UMBRAL_LLUVIA_MM) or (viento >= UMBRAL_VIENTO_KMH)
+
+        etiqueta = "Normal"
+        if lluvia >= UMBRAL_LLUVIA_MM and viento >= UMBRAL_VIENTO_KMH:
+            etiqueta = "Lluvia fuerte + Viento"
+        elif lluvia >= UMBRAL_LLUVIA_MM:
+            etiqueta = "Lluvia fuerte"
+        elif viento >= UMBRAL_VIENTO_KMH:
+            etiqueta = "Viento fuerte"
+
+        return {
+            "temp_c": round(temp, 1),
+            "lluvia_mm": round(lluvia, 1),
+            "viento_kmh": round(viento, 1),
+            "adverso": adverso,
+            "estado": etiqueta,
+        }
+    except Exception as e:
+        print(f"  [Diag V5.1 Clima omitido para {equipo_local}]: {e}")
+        return None
+
+
+def cargar_xg_understat(understat_slug: str, ahora_utc: datetime):
+    """Descarga splits Local/Visitante de xG real desde Understat (solo informativo)."""
+    try:
+        anio = anio_inicio_temporada(ahora_utc)
+        url = f"https://understat.com/league/{understat_slug}/{anio}"
+        headers = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36"}
+        r = requests.get(url, headers=headers, timeout=18)
+        r.raise_for_status()
+
+        m = re.search(r"teamsData\s*=\s*JSON\.parse\('([^']+)'\)", r.text)
+        if not m:
+            return {}
+
+        json_str = codecs.decode(m.group(1), "unicode_escape")
+        data = json.loads(json_str)
+
+        splits = {}
+        for _, team_obj in data.items():
+            title = str(team_obj.get("title", "")).strip()
+            hist = team_obj.get("history", [])
+            home_games = [g for g in hist if g.get("h_a") == "h"][-VENTANA_ULTIMOS:]
+            away_games = [g for g in hist if g.get("h_a") == "a"][-VENTANA_ULTIMOS:]
+
+            splits[title] = {
+                "h_xg": float(np.mean([float(g["xG"]) for g in home_games])) if home_games else None,
+                "h_xga": float(np.mean([float(g["xGA"]) for g in home_games])) if home_games else None,
+                "a_xg": float(np.mean([float(g["xG"]) for g in away_games])) if away_games else None,
+                "a_xga": float(np.mean([float(g["xGA"]) for g in away_games])) if away_games else None,
+                "n_h": len(home_games),
+                "n_a": len(away_games),
+            }
+        print(f"  [Diag V5.1 Understat] {len(splits)} equipos cargados para {understat_slug}.")
+        return splits
+    except Exception as e:
+        print(f"  [Diag V5.1 Understat omitido para {understat_slug}]: {e}")
+        return {}
+
+
+def construir_diagnostico_xg(home_api: str, away_api: str, home_fd: str, away_fd: str, understat_map: dict):
+    """Calcula Lambda con xG reales de Understat para comparar frente a Lambda V5."""
+    try:
+        if not understat_map:
+            return None
+        nombres_us = list(understat_map.keys())
+        h_key = mapear_equipo(home_api, nombres_us)
+        if h_key not in understat_map:
+            h_key = mapear_equipo(home_fd, nombres_us)
+        a_key = mapear_equipo(away_api, nombres_us)
+        if a_key not in understat_map:
+            a_key = mapear_equipo(away_fd, nombres_us)
+
+        if h_key not in understat_map or a_key not in understat_map:
+            return None
+
+        hs = understat_map[h_key]
+        as_ = understat_map[a_key]
+        if None in (hs["h_xg"], hs["h_xga"], as_["a_xg"], as_["a_xga"]):
+            return None
+
+        lam_xg = (hs["h_xg"] + as_["a_xga"]) / 2.0 + (as_["a_xg"] + hs["h_xga"]) / 2.0
+        return {
+            "lambda_xg_real": round(lam_xg, 2),
+            "prob_xg_real": round(prob_over_15(lam_xg) * 100, 1),
+            "local_xg": round(hs["h_xg"], 2),
+            "visitante_xg": round(as_["a_xg"], 2),
+        }
+    except Exception:
+        return None
+
+
+# ==============================================================================
+# 3. DESCARGA HISTORIAL Y CUOTAS (NÚCLEO V5.0)
+# ==============================================================================
 def cargar_historial_liga(fd_code: str, ahora_utc: datetime):
     temp_code = codigo_temporada_actual(ahora_utc)
     url = f"https://www.football-data.co.uk/mmz4281/{temp_code}/{fd_code}.csv"
@@ -212,7 +404,6 @@ def obtener_partidos_y_cuotas(odds_sport: str, ahora_utc: datetime):
 
 
 def guardar_picks_json(fecha_col: str, hora_col_act: str, top_picks: list):
-    """Guarda picks_live.json para que la App Web/PWA los cargue automáticamente."""
     historial = []
     if os.path.exists(ARCHIVO_PICKS_JSON):
         try:
@@ -227,19 +418,19 @@ def guardar_picks_json(fecha_col: str, hora_col_act: str, top_picks: list):
         if pk["id"] not in ids_existentes:
             historial.insert(0, pk)
 
-    # Conservar los últimos 60 picks históricos en el feed
     historial = historial[:60]
 
     payload = {
+        "version": VERSION_MODELO,
         "actualizado_fecha": fecha_col,
         "actualizado_hora_col": hora_col_act,
-        "modelo": "Over 1.5 V5 Calibrado (Bundesliga + Premier League)",
+        "modelo": "Over 1.5 V5.1 (Núcleo V5 + Diagnóstico Clima/xG Real)",
         "picks_hoy": top_picks,
         "historial_picks": historial,
     }
     with open(ARCHIVO_PICKS_JSON, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=2)
-    print(f"Archivo {ARCHIVO_PICKS_JSON} actualizado ({len(top_picks)} picks hoy).")
+    print(f"Archivo {ARCHIVO_PICKS_JSON} actualizado ({VERSION_MODELO}, {len(top_picks)} picks hoy).")
 
 
 def enviar_whatsapp(mensaje: str):
@@ -257,6 +448,9 @@ def enviar_whatsapp(mensaje: str):
     print(f"Respuesta CallMeBot (HTTP {r.status_code}): {r.text[:150]}")
 
 
+# ==============================================================================
+# 4. EJECUCIÓN DIARIA PRINCIPAL
+# ==============================================================================
 def main():
     if not ODDS_API_KEY:
         raise ValueError("Falta configurar el Secret ODDS_API_KEY en GitHub.")
@@ -269,7 +463,7 @@ def main():
 
     for cfg in LIGAS_PRODUCCION:
         liga = cfg["nombre"]
-        print(f"\nAnalizando {liga}...")
+        print(f"\nAnalizando {liga} ({VERSION_MODELO})...")
 
         try:
             hist_l, hist_v, equipos_csv, ultima_fecha = cargar_historial_liga(cfg["fd_code"], ahora_utc)
@@ -284,6 +478,9 @@ def main():
             continue
 
         print(f"  Partidos en las próximas {HORAS_ADELANTE}h: {len(partidos_hoy)}")
+
+        # Cargar Understat solo si hay partidos hoy (ahorra tiempo y peticiones)
+        understat_map = cargar_xg_understat(cfg["understat_slug"], ahora_utc) if partidos_hoy else {}
 
         for p in partidos_hoy:
             if ultima_fecha is not None:
@@ -323,6 +520,10 @@ def main():
                 cuota_min = 1.12 if perfil == "FRANCOTIRADOR" else 1.14
                 pick_id = f"{fecha_col}_{liga}_{home}_vs_{away}".replace(" ", "_")
 
+                # Capa V5.1: Diagnóstico silencioso (nunca bloquea el pick si falla)
+                diag_clima = obtener_clima_partido(home, p["dt_utc"])
+                diag_xg = construir_diagnostico_xg(p["home_api"], p["away_api"], home, away, understat_map)
+
                 picks.append({
                     "id": pick_id,
                     "fecha": fecha_col,
@@ -337,12 +538,15 @@ def main():
                     "cuota_justa": round(cuota_justa, 2),
                     "avg_o25": round(p["avg_o25"], 2),
                     "cuota_min_o15": cuota_min,
+                    "diagnostico_v51": {
+                        "clima": diag_clima,
+                        "xg_real": diag_xg,
+                    },
                 })
 
     picks.sort(key=lambda x: (x["prioridad"], -x["lambda"]))
     top_picks = picks[:TOP_MAX_ALERTAS]
 
-    # Siempre guardar picks_live.json para la App
     guardar_picks_json(fecha_col, hora_col_act, top_picks)
 
     if not top_picks:
