@@ -1,7 +1,7 @@
 {
   "version": "V5.1",
   "actualizado_fecha": "2027-01-01",
-  "actualizado_hora_col": "11:25",
+  "actualizado_hora_col": "14:15",
   "modelo": "Over 1.5 V5.1 (Núcleo V5 + Diagnóstico Clima/xG Real)",
   "picks_hoy": [
     {
@@ -20,9 +20,9 @@
       "cuota_min_o15": 1.14,
       "diagnostico_v51": {
         "clima": {
-          "temp_c": 4.9,
+          "temp_c": 5.0,
           "lluvia_mm": 0.0,
-          "viento_kmh": 11.2,
+          "viento_kmh": 11.5,
           "adverso": false,
           "estado": "Normal"
         },
