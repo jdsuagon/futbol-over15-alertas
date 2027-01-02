@@ -32,11 +32,11 @@
       border-bottom: 1px solid var(--border); padding: 12px 14px;
     }
     .header-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .brand { font-size: 16px; font-weight: 700; letter-spacing: 0.2px; }
+    .brand { font-size: 16px; font-weight: 700; letter-spacing: 0.2px; display: flex; align-items: center; gap: 6px; }
     .brand span { color: var(--green); }
     .mode-switch {
       display: flex; background: var(--card-2); border: 1px solid var(--border);
-      border-radius: 999px; padding: 3px; gap: 4px;
+      border-radius: 999px; padding: 3px; gap: 4px; align-items: center;
     }
     .mode-btn {
       border: none; background: transparent; color: var(--muted);
@@ -65,6 +65,32 @@
     .b-sim { background: var(--amber-bg); color: var(--amber); }
     .b-real { background: var(--green-bg); color: var(--green); }
     .b-red { background: var(--red-bg); color: var(--red); }
+
+    /* Tooltips táctiles (i) y Guía rápida */
+    .tip-btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 20px; height: 20px; border-radius: 50%;
+      background: rgba(56, 189, 248, 0.18); color: var(--blue);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      font-size: 11px; font-weight: 800; cursor: pointer;
+      flex-shrink: 0; line-height: 1; padding: 0;
+    }
+    .tip-btn:active { transform: scale(0.92); }
+    .tip-box {
+      display: none; margin-top: 8px; padding: 9px 11px; border-radius: 9px;
+      background: rgba(15, 23, 42, 0.96); border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #e2e8f0; font-size: 12px; line-height: 1.45;
+    }
+    .tip-box.open { display: block; }
+    .guide-card {
+      display: none; background: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; font-size: 12.5px;
+    }
+    .guide-card.open { display: block; }
+    .guide-step { margin: 6px 0; color: #e2e8f0; }
+    .guide-step strong { color: var(--green); }
+
     .metrics-grid {
       display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0;
     }
@@ -81,11 +107,11 @@
     .diag-box.warn {
       background: rgba(245, 158, 11, 0.12); border-color: rgba(245, 158, 11, 0.45);
     }
-    .diag-title { font-size: 11px; font-weight: 700; color: var(--blue); text-transform: uppercase; margin-bottom: 5px; }
+    .diag-title { font-size: 11px; font-weight: 700; color: var(--blue); text-transform: uppercase; margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center; }
     .diag-box.warn .diag-title { color: var(--amber); }
     .diag-row { display: flex; justify-content: space-between; gap: 8px; margin-top: 3px; }
     .checklist { background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin: 10px 0; }
-    .checklist-title { font-size: 12px; font-weight: 700; color: var(--amber); margin-bottom: 6px; }
+    .checklist-title { font-size: 12px; font-weight: 700; color: var(--amber); margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
     .chk-row { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0; font-size: 13px; cursor: pointer; }
     .chk-row input { width: 18px; height: 18px; margin-top: 1px; accent-color: var(--green); flex-shrink: 0; }
     .stake-banner {
@@ -110,7 +136,7 @@
       width: 100%; background: var(--card-2); color: var(--text);
       border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px; font-size: 14px;
     }
-    label.field-lbl { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; margin-top: 10px; }
+    label.field-lbl { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); margin-bottom: 4px; margin-top: 10px; }
     table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
     th, td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: left; }
     th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; }
@@ -154,10 +180,16 @@
 <header>
   <div class="header-top">
     <div class="brand">Over 1.5 <span>V5.1</span> · Wplay</div>
-    <div class="mode-switch">
-      <button id="btnModeSim" class="mode-btn" onclick="setMode('SIMULACRO')">SIMULACRO</button>
-      <button id="btnModeReal" class="mode-btn" onclick="setMode('REAL')">REAL</button>
+    <div style="display:flex; align-items:center; gap:6px;">
+      <div class="mode-switch">
+        <button id="btnModeSim" class="mode-btn" onclick="setMode('SIMULACRO')">SIMULACRO</button>
+        <button id="btnModeReal" class="mode-btn" onclick="setMode('REAL')">REAL</button>
+      </div>
+      <button class="tip-btn" onclick="toggleTip('tip-modo')" title="Ayuda modo">i</button>
     </div>
+  </div>
+  <div id="tip-modo" class="tip-box">
+    <strong>Modo Simulacro vs. Real:</strong> Mantén activo <strong>SIMULACRO</strong> (amarillo) hasta completar <strong>15 apuestas resueltas</strong> (ganadas o perdidas) con ≥90% de disciplina en Regla 5. Solo después cambia a <strong>REAL</strong>.
   </div>
   <div class="subbar">
     <span id="hdrBankroll">Saldo: $1.000.000</span>
@@ -172,12 +204,25 @@
     <div class="card" style="padding: 10px 12px;">
       <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
         <div class="small" id="syncStatus">Cargando picks automáticos...</div>
-        <div style="display:flex; gap:6px;">
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn btn-secondary btn-sm" onclick="toggleGuide()">📖 Guía</button>
           <button class="btn btn-secondary btn-sm" onclick="cargarPicksJson(true)">🔄 Actualizar</button>
           <button class="btn btn-secondary btn-sm" onclick="toggleManualForm()">➕ Manual</button>
           <button class="btn btn-secondary btn-sm" onclick="cargarDemoPick()">🧪 Probar</button>
         </div>
       </div>
+    </div>
+
+    <!-- Guía Rápida desplegable -->
+    <div id="quickGuideCard" class="guide-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <strong style="color:var(--green); font-size:13.5px;">📖 Rutina Rápida en 4 Pasos (V5.1)</strong>
+        <button class="btn btn-secondary btn-sm" style="padding:3px 8px; font-size:11px;" onclick="toggleGuide()">Cerrar</button>
+      </div>
+      <div class="guide-step"><strong>1. 7:00 a. m. COL:</strong> Revisa tu WhatsApp o abre esta app. Si no hay partidos aprobados, hoy no se opera.</div>
+      <div class="guide-step"><strong>2. 30 min antes (Datos móviles, SIN VPN):</strong> Desactiva Wi-Fi corporativo y VPN. Toca <em>Alineaciones</em> y luego <em>Abrir Wplay</em> para validar las 3 casillas de la Regla 5.</div>
+      <div class="guide-step"><strong>3. Decisión:</strong> Si falla alguna casilla (cuota baja, goleador ausente o derbi), escribe la cuota y toca <strong>🛡️ Descartada R5</strong>. Si pasan las 3, entra con tu stake fijo (2%).</div>
+      <div class="guide-step"><strong>4. Al terminar el partido:</strong> Registra <strong>✅ Ganada</strong> o <strong>❌ Perdida</strong>. Los partidos ya registrados se ocultan solos de <em>Hoy</em>. Cada domingo guarda <strong>💾 Respaldo JSON</strong>.</div>
     </div>
 
     <!-- Formulario Manual colapsable -->
@@ -236,12 +281,18 @@
   <section id="tab-tablero" class="tab-panel">
     <div class="card">
       <div class="card-title">
-        <span>Comparativo vs. Backtesting V5</span>
+        <span style="display:flex; align-items:center; gap:6px;">
+          Comparativo vs. Backtesting V5
+          <button class="tip-btn" onclick="toggleTip('tip-tablero')">i</button>
+        </span>
         <select id="filtroDash" style="width:auto; padding:5px 8px; font-size:12px;" onchange="renderDashboard()">
           <option value="SIMULACRO">Solo Simulacro</option>
           <option value="REAL">Solo Real</option>
           <option value="TODOS">Todos</option>
         </select>
+      </div>
+      <div id="tip-tablero" class="tip-box" style="margin-bottom:10px;">
+        <strong>Cómo leer este tablero:</strong> Las 15 apuestas de calibración son partidos <em>resueltos</em> (Ganada o Perdida). Las <em>Descartadas R5</em> no suman a las 15, pero demuestran disciplina abajo. Evalúa por bloques de 15, nunca por un solo partido.
       </div>
       <div id="bloqueProgreso"></div>
       <div id="kpiResumen" class="metrics-grid"></div>
@@ -276,7 +327,13 @@
   <!-- TAB 3: HISTORIAL Y RESPALDO -->
   <section id="tab-historial" class="tab-panel">
     <div class="card">
-      <div class="card-title">Exportar / Respaldar Bitácora</div>
+      <div class="card-title">
+        <span>Exportar / Respaldar Bitácora</span>
+        <button class="tip-btn" onclick="toggleTip('tip-backup')">i</button>
+      </div>
+      <div id="tip-backup" class="tip-box" style="margin-bottom:10px;">
+        <strong>Protege tu historial:</strong> Tus registros se guardan en Chrome del celular. Toca <strong>💾 Respaldo JSON</strong> cada domingo para guardar una copia en Descargas por si llegas a limpiar caché o cambiar de teléfono.
+      </div>
       <div class="btn-row">
         <button class="btn btn-secondary btn-sm" onclick="exportarCSV()">📊 Exportar CSV (Excel)</button>
         <button class="btn btn-secondary btn-sm" onclick="exportarJSON()">💾 Respaldo JSON</button>
@@ -315,10 +372,10 @@
     <div class="card">
       <div class="card-title">Protocolo en Campo (Sin Red Corporativa)</div>
       <ul style="padding-left:18px; font-size:13px; color:var(--muted); display:grid; gap:8px;">
-        <li><strong style="color:var(--text);">1. Desconecta el Wi-Fi corporativo:</strong> Usa únicamente tus <strong>datos móviles (4G/5G)</strong> en el celular Android. Nunca uses VPN con Wplay (Coljuegos exige IP de Colombia).</li>
-        <li><strong style="color:var(--text);">2. Revisa 30 min antes:</strong> Toca <em>Ver alineaciones</em> para confirmar que juegue el goleador titular y que no sea derbi/Big 6.</li>
-        <li><strong style="color:var(--text);">3. Ejecuta en Wplay:</strong> Toca <em>Abrir Wplay</em>, busca el partido → <strong>Total de goles → Más de 1.5</strong>, verifica cuota mínima (≥ 1.12 Francotirador / ≥ 1.14 Volumen) y apuesta tu stake fijo.</li>
-        <li><strong style="color:var(--text);">4. Diagnóstico V5.1:</strong> El clima (Open-Meteo) y el xG real (Understat) son informativos; no cambian las reglas V5, pero quedan guardados en tu historial para auditar cualquier fallo.</li>
+        <li><strong style="color:var(--text);">1. Desconecta el Wi-Fi corporativo y VPN:</strong> Usa únicamente tus <strong>datos móviles (4G/5G)</strong> en Android. Coljuegos bloquea Wplay si detecta VPN.</li>
+        <li><strong style="color:var(--text);">2. Revisa 30 min antes:</strong> Toca <em>Alineaciones</em> para confirmar que juegue el goleador titular y que no sea derbi/Big 6.</li>
+        <li><strong style="color:var(--text);">3. Ejecuta en Wplay:</strong> Toca <em>Abrir Wplay</em> → <strong>Total de goles → Más de 1.5</strong>, verifica cuota mínima (≥ 1.12 Francotirador / ≥ 1.14 Volumen) y apuesta tu stake fijo.</li>
+        <li><strong style="color:var(--text);">4. Mantenimiento cada 55 días:</strong> Entra a GitHub → Actions → <em>Alerta Diaria Over 1.5 WhatsApp</em> → <em>Run workflow</em> para evitar que se pause el cron automático.</li>
       </ul>
     </div>
   </section>
@@ -333,7 +390,7 @@
 </nav>
 
 <script>
-  // Mismas llaves de V5.0 para conservar intacto todo tu historial previo
+  // Mismas llaves de V5.0/V5.1 para conservar intacto todo tu historial previo
   const STORAGE_KEY_RECORDS = "over15_v5_records_v1";
   const STORAGE_KEY_CONFIG = "over15_v5_config_v1";
   const WPLAY_URL = "https://apuestas.wplay.co/es";
@@ -355,6 +412,24 @@
   function fmtCOP(val) {
     const sign = val < 0 ? "-" : "";
     return sign + "$" + Math.round(Math.abs(val)).toLocaleString("es-CO");
+  }
+
+  function toggleTip(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle("open");
+  }
+
+  function toggleGuide() {
+    const el = document.getElementById("quickGuideCard");
+    if (el) el.classList.toggle("open");
+  }
+
+  function isPickRegistrado(pk) {
+    const nombre = `${pk.local} vs ${pk.visitante}`;
+    return records.some(r =>
+      (r.pick_id && pk.id && r.pick_id === pk.id) ||
+      (r.fecha === pk.fecha && r.partido === nombre && r.liga === pk.liga)
+    );
   }
 
   function loadState() {
@@ -435,9 +510,13 @@
       const resp = await fetch("./picks_live.json?t=" + Date.now());
       if (!resp.ok) throw new Error("HTTP " + resp.status);
       const data = await resp.json();
-      livePicks = Array.isArray(data.picks_hoy) ? data.picks_hoy : [];
+      const rawPicks = Array.isArray(data.picks_hoy) ? data.picks_hoy : [];
+      // Oculta automáticamente partidos que ya están guardados en el historial
+      livePicks = rawPicks.filter(pk => !isPickRegistrado(pk));
+      const ocultos = rawPicks.length - livePicks.length;
       const ver = data.version ? ` (${data.version})` : "";
-      statusEl.textContent = `Actualizado${ver}: ${data.actualizado_fecha || "--"} ${data.actualizado_hora_col || ""} COL`;
+      const extra = ocultos > 0 ? ` · ${ocultos} ya registrado(s)` : "";
+      statusEl.textContent = `Actualizado${ver}: ${data.actualizado_fecha || "--"} ${data.actualizado_hora_col || ""} COL${extra}`;
     } catch (e) {
       statusEl.textContent = "Modo local/sin feed aún. Usa ➕ Manual o 🧪 Probar.";
     }
@@ -495,11 +574,11 @@
         xg_real: { lambda_xg_real: 3.58, prob_xg_real: 87.2, local_xg: 2.61, visitante_xg: 0.94 }
       }
     }];
-    document.getElementById("syncStatus").textContent = "Ejemplo V5.1 cargado (incluye diagnóstico clima + xG real).";
+    document.getElementById("syncStatus").textContent = "Ejemplo V5.1 cargado (prueba los íconos ℹ️ de ayuda).";
     renderPicks();
   }
 
-  function renderDiagBox(diag) {
+  function renderDiagBox(diag, idx) {
     if (!diag || (!diag.clima && !diag.xg_real)) return "";
     const clima = diag.clima;
     const xg = diag.xg_real;
@@ -515,7 +594,13 @@
 
     return `
       <div class="diag-box ${isWarn ? 'warn' : ''}">
-        <div class="diag-title">${isWarn ? '⚠️ Diagnóstico V5.1 (Clima Adverso)' : '📡 Diagnóstico V5.1 (Informativo)'}</div>
+        <div class="diag-title">
+          <span>${isWarn ? '⚠️ Diagnóstico V5.1 (Clima Adverso)' : '📡 Diagnóstico V5.1 (Informativo)'}</span>
+          <button class="tip-btn" onclick="toggleTip('tip-diag-${idx}')">i</button>
+        </div>
+        <div id="tip-diag-${idx}" class="tip-box" style="margin-bottom:6px;">
+          Solo informativo: no cambia las reglas V5. Se guarda en tu historial para auditar si un fallo ocurrió por lluvia fuerte (≥2 mm), viento (≥35 km/h) o caída de xG.
+        </div>
         <div class="diag-row"><span class="small">Clima estadio:</span><span>${climaTxt}</span></div>
         <div class="diag-row"><span class="small">Understat xG:</span><span>${xgTxt}</span></div>
       </div>
@@ -530,9 +615,9 @@
       cont.innerHTML = `
         <div class="card empty-state">
           <div style="font-size:28px; margin-bottom:6px;">🛡️</div>
-          <strong>Sin partidos aprobados hoy</strong><br/>
-          Disciplina primero: si el modelo no filtra partidos en Bundesliga o Premier League, hoy no se opera.<br/><br/>
-          <span class="small">Puedes tocar <strong>🧪 Probar</strong> arriba para ver el nuevo Diagnóstico V5.1.</span>
+          <strong>Sin partidos pendientes hoy</strong><br/>
+          Disciplina primero: si no hay partidos nuevos aprobados en Bundesliga o Premier League (o ya los registraste), hoy no se opera.<br/><br/>
+          <span class="small">Toca <strong>📖 Guía</strong> arriba para recordar el paso a paso o <strong>🧪 Probar</strong> para ver un ejemplo.</span>
         </div>`;
       return;
     }
@@ -558,10 +643,16 @@
             <div class="metric-box"><div class="metric-lbl">Cuota Mín</div><div class="metric-val">${minOdds.toFixed(2)}+</div></div>
           </div>
 
-          ${renderDiagBox(pk.diagnostico_v51)}
+          ${renderDiagBox(pk.diagnostico_v51, idx)}
 
           <div class="checklist">
-            <div class="checklist-title">Checklist Regla 5 (30 min antes del partido)</div>
+            <div class="checklist-title">
+              <span>Checklist Regla 5 (30 min antes del partido)</span>
+              <button class="tip-btn" onclick="toggleTip('tip-r5-${idx}')">i</button>
+            </div>
+            <div id="tip-r5-${idx}" class="tip-box" style="margin-bottom:6px;">
+              <strong>Antes de abrir Wplay:</strong> desactiva Wi-Fi corporativo y <strong>apaga el VPN</strong> (usa solo datos móviles 4G/5G). Si falta el goleador principal, es clásico/Big 6 o la cuota es menor a ${minOdds.toFixed(2)}, NO apuestes: toca <strong>Descartada R5</strong>.
+            </div>
             <label class="chk-row"><input type="checkbox" id="chk1-${idx}" /> <span>Juega el goleador titular (sin baja &gt;35% del xG)</span></label>
             <label class="chk-row"><input type="checkbox" id="chk2-${idx}" /> <span>No es derbi, copa local ni choque cerrado "Big 6"</span></label>
             <label class="chk-row"><input type="checkbox" id="chk3-${idx}" /> <span>Cuota Over 1.5 en Wplay es ≥ ${minOdds.toFixed(2)}</span></label>
@@ -579,7 +670,13 @@
 
           <div class="input-row">
             <div style="flex:1;">
-              <label class="field-lbl" style="margin-top:0;">Cuota real Over 1.5 en Wplay</label>
+              <label class="field-lbl" style="margin-top:0;">
+                <span>Cuota real Over 1.5 en Wplay</span>
+                <button class="tip-btn" onclick="toggleTip('tip-res-${idx}')">i</button>
+              </label>
+              <div id="tip-res-${idx}" class="tip-box" style="margin-bottom:6px;">
+                Escribe la cuota exacta de <strong>Total Goles → Más de 1.5</strong> en Wplay. Usa <strong>✅ Ganada</strong> (2+ goles), <strong>❌ Perdida</strong> (0 o 1 gol) o <strong>🛡️ Descartada R5</strong> (no entraste por cuota baja o baja clave).
+              </div>
               <input type="number" step="0.01" id="odds-${idx}" value="1.15" />
             </div>
           </div>
@@ -613,6 +710,7 @@
 
     records.unshift({
       uid: Date.now(),
+      pick_id: pk.id || "",
       fecha: pk.fecha || new Date().toISOString().slice(0, 10),
       mode: config.mode,
       liga: pk.liga,
