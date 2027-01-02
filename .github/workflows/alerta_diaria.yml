@@ -31,7 +31,7 @@ jobs:
           WHATSAPP_PHONE: ${{ secrets.WHATSAPP_PHONE }}
           CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
           ENVIAR_SI_VACIO: "true"
-        run: python alerta_diaria_over15.py
+        run: python alerta_diaria_v6.py
 
       - name: Guardar picks_live.json para la App
         run: |
